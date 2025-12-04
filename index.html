@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>梦幻圣诞树</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; }
+    #title { 
+      position: absolute; 
+      top: 20px; left: 50%; 
+      transform: translateX(-50%);
+      color: #fff; 
+      font-family: "Arial", sans-serif;
+      font-size: 18px;
+      text-shadow: 0 0 10px #00ffff;
+    }
+  </style>
+</head>
+<body>
+  <div id="title">Merry Christmas 🎄</div>
+  <!-- 用CDN加载Three.js，避免跨域问题 -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.0/examples/js/controls/OrbitControls.js"></script>
+  
+  <script>
+    // 1. 初始化核心对象（适配手机屏幕比例）
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio); // 解决手机模糊问题
+    document.body.appendChild(renderer.domElement);
+
+    // 2. 轨道控制器（支持手机触摸拖动）
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.touchPans = true; // 允许手机触摸平移
+    controls.touchZoom = true; // 允许手机双指缩放
+
+    // 3. 光带环绕效果
+    const ringGeometry = new THREE.TorusGeometry(3, 0.1, 16, 100);
+    const ringMaterial = new THREE.PointsMaterial({
+      color: 0x00ffff,
+      size: 0.05,
+      transparent: true,
+      opacity: 0.8
+    });
+    const ringParticles = new THREE.Points(ringGeometry, ringMaterial);
+    scene.add(ringParticles);
+
+    // 4. 雪花飘落效果
+    const snowCount = 1500; // 减少粒子数，适配手机性能
+    const snowGeometry = new THREE.BufferGeometry();
+    const snowPositions = new Float32Array(snowCount * 3);
+    for (let i=0; i<snowCount; i++) {
+      snowPositions[i*3] = (Math.random()-0.5)*10;
+      snowPositions[i*3+1] = Math.random()*10;
+      snowPositions[i*3+2] = (Math.random()-0.5)*10;
+    }
+    snowGeometry.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+    const snowMaterial = new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 0.08,
+      transparent: true,
+      opacity: 0.6
+    });
+    const snowParticles = new THREE.Points(snowGeometry, snowMaterial);
+    scene.add(snowParticles);
+
+    // 5. 圣诞树主体（优化粒子分布，避免手机卡顿）
+    const treeCount = 4000;
+    const treeGeometry = new THREE.BufferGeometry();
+    const treePositions = new Float32Array(treeCount * 3);
+    const treeColors = new Float32Array(treeCount * 3);
+    for (let i=0; i<treeCount; i++) {
+      const theta = Math.random() * Math.PI;
+      const phi = Math.random() * 2 * Math.PI;
+      const r = Math.random() * 4;
+      const y = 4 * (1 - 2 * Math.random());
+
+      treePositions[i*3] = r * Math.sin(theta) * Math.cos(phi);
+      treePositions[i*3+1] = y;
+      treePositions[i*3+2] = r * Math.sin(theta) * Math.sin(phi);
+
+      treeColors[i*3] = 0.2 + Math.random()*0.3;
+      treeColors[i*3+1] = 0.4 + Math.random()*0.3;
+      treeColors[i*3+2] = 1;
+    }
+    treeGeometry.setAttribute('position', new THREE.BufferAttribute(treePositions, 3));
+    treeGeometry.setAttribute('color', new THREE.BufferAttribute(treeColors, 3));
+    const treeMaterial = new THREE.PointsMaterial({
+      size: 0.09,
+      sizeAttenuation: true,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9
+    });
+    const treeParticles = new THREE.Points(treeGeometry, treeMaterial);
+    scene.add(treeParticles);
+
+    // 6. 树顶星芒
+    const starGeometry = new THREE.PlaneGeometry(0.8, 0.8);
+    let starColor = new THREE.Color(0xffffff);
+    const starMaterial = new THREE.MeshBasicMaterial({
+      color: starColor,
+      transparent: true,
+      opacity: 1
+    });
+    const star = new THREE.Mesh(starGeometry, starMaterial);
+    star.position.set(0, 4.5, 0);
+    scene.add(star);
+
+    // 7. 相机位置（适配手机视野）
+    camera.position.set(0, 0, 10);
+
+    // 8. 动画循环（优化性能，避免手机发热）
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+
+      ringParticles.rotation.y += 0.008; // 降低旋转速度，减少功耗
+
+      const snowPos = snowGeometry.attributes.position.array;
+      for (let i=1; i<snowCount*3; i+=3) {
+        snowPos[i] -= 0.04;
+        if (snowPos[i] < -5) snowPos[i] = 10;
+      }
+      snowGeometry.attributes.position.needsUpdate = true;
+
+      starColor.setRGB(1, Math.random()*0.2+0.8, Math.random()*0.2+0.8);
+      starMaterial.color = starColor;
+      starMaterial.opacity = 0.5 + Math.random()*0.5;
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // 9. 窗口自适应（适配手机横屏/竖屏）
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth/window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
